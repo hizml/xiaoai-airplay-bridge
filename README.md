@@ -1,0 +1,21 @@
+# 小爱音箱 AirPlay 桥接 · QNAP 部署工具
+
+基于 Philippe 的开源项目 `philippe44/AirConnect`。这里提供旧版 Docker 归档打包脚本和 Compose 配置。音频桥接由上游 airupnp 实现。非官方项目。
+
+## 环境
+
+QNAP x86_64、Container Station 3、同一可信家庭局域网内的小爱 S12。已验证双设备广播和咪咕音乐设备列表，尚未验证所有客户端和长时间播放。仅用于音频，不保证视频同步或多房间同步。
+
+## 部署
+
+1. 在 GitHub 的 `philippe44/AirConnect` Releases 下载原版 `AirConnect-1.12.8.zip`。在空工作目录运行 `python3 build.py AirConnect-1.12.8.zip`。脚本离线核验 SHA-256，生成或覆盖 `airupnp-legacy.tar`。
+2. 在 Container Station 的“映像 → 导入”中选该 tar。确认出现 local/airupnp:1.12.8。请用导入映像功能，勿选导入容器。
+3. 复制 compose.yaml 为 compose.local.yaml，把副本中 YOUR_NAS_LAN_IP 换成 NAS 局域网 IPv4，建议固定租约。在“应用程序 → 创建”填 xiaoai-airplay，粘贴修改后的 YAML，验证后创建。
+4. 等待约一分钟，打开系统音频输出或咪咕音乐投屏列表，选择带 (NAS) 的音箱。先调低音量。Mac 可运行 dns-sd -B _raop._tcp local. 检查广播，按 Ctrl+C 结束。
+5. 无设备时先核对 IP、S12 型号、同网段和组播可达性。不需要公网端口映射。要停用，在 Container Station 停止这个应用。
+
+服务使用 host 网络，局域网内其他设备可能发现和控制投放。只在可信网络使用。容器非 root、文件系统只读、无 NAS 数据挂载。
+
+## 授权说明
+
+本仓库原创部分使用 MIT 许可证。仅包含独立构建脚本和配置。上游仓库 LICENSE 标注 MIT 并保留第三方条件，1.12.8 程序的 -t 声明 GPL v3 或更高版本。此包不分发上游程序。请勿直接发布生成的 tar，重新分发前需核实上游及依赖的许可和对应源码义务。

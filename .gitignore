@@ -1,0 +1,11 @@
+build/
+*.tar
+*.zip
+__pycache__/
+.DS_Store
+*.log
+.env*
+*.local.*
+*.app/
+*.mp3
+*.xml

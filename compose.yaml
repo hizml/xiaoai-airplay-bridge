@@ -1,0 +1,17 @@
+version: "3.8"
+services:
+  airupnp:
+    image: local/airupnp:1.12.8
+    container_name: xiaoai-airupnp
+    network_mode: host
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    command: ["-Z", "-b", "YOUR_NAS_LAN_IP", "-o", "S12", "-c", "mp3:192", "-g", "-1", "-N", "%s (NAS)"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
