@@ -4,15 +4,21 @@
 
 ## 环境
 
-QNAP x86_64、Container Station 3、同一可信家庭局域网内的小爱 S12。已验证双设备广播和咪咕音乐设备列表，尚未验证所有客户端和长时间播放。仅用于音频，不保证视频同步或多房间同步。
+QNAP x86_64、Container Station 3、同一可信家庭局域网内的小爱 S12。已验证双设备广播及 macOS 系统隔空播放至 S12，尚未验证所有客户端和长时间播放。仅用于音频，不保证视频同步或多房间同步。
 
 ## 直接安装
 
-从 [Releases](../../releases/latest) 下载 `xiaoai-bridge-amd64.tar` 和 `quickstart.yaml`。Container Station → 映像 → 导入 tar。进入应用程序 → 创建，粘贴 quickstart.yaml 即可。已运行其他桥接实例时先停用旧实例，避免重名。仅适用于 Linux amd64、host 网络和 S12。多网卡时可在 command 的 "-Z" 后加入 "-b", "YOUR_NAS_LAN_IP" 并替换占位符。
+从 [Releases](https://github.com/hizml/xiaoai-airplay-bridge/releases/latest) 下载 `xiaoai-bridge-amd64.tar` 和 `quickstart.yaml`。Container Station → 映像 → 导入 tar。进入应用程序 → 创建，粘贴 quickstart.yaml 即可。已运行其他桥接实例时先停用旧实例，避免重名。仅适用于 Linux amd64、host 网络和 S12。多网卡时可在 command 的 "-Z" 后加入 "-b", "YOUR_NAS_LAN_IP" 并替换占位符。
 
 镜像不含第三方 AirConnect 二进制。首次启动需联网从 GitHub 获取约 97 MB 的上游原版 ZIP，校验压缩包和可执行文件后缓存到专用 Docker 卷。后续启动复核缓存。网络受限时可以将原版 ZIP 只读挂载到容器内 `/input/AirConnect-1.12.8.zip`。请先阅读上游许可。不要把容器端口开放到公网。
 
 Actions 在 Linux 上生成旧格式归档，断网测试本地 ZIP 初始化和缓存重启。下方手动方案曾在实际 QNAP 上验证。自动构建镜像与手动方案使用不同镜像名和配置，请勿混用。
+
+## Mac 连接方式
+
+1. 先停止其他直投工具，确保同一个播放器和音箱没有同时被占用。
+2. 进入 Mac「系统设置 → 声效 → 输出」，选中带 (NAS) 的音箱，再播放音频。该方式会转发系统输出，建议先调低音量。
+3. 使用完切回原扬声器。应用内的“手机投屏”可能列出设备却提示未能连接，尤其是运行在 Mac 上的移动版播放器。只看到设备或 OPTIONS 返回成功都不能证明能播放，请以实际音频和音箱进度为准。
 
 ## 手动制作完全离线镜像
 
