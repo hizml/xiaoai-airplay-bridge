@@ -9,3 +9,13 @@ __pycache__/
 *.app/
 *.mp3
 *.xml
+.cache/
+*.pyc
+*.private.*
+private*
+dual.yaml
+*.pem
+*.key
+*.p12
+*.dmg
+.venv/

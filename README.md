@@ -1,35 +1,59 @@
-# 小爱音箱 AirPlay 桥接 · QNAP 部署工具
+# 小爱音箱 AirPlay 2 Bridge
 
-基于 Philippe 的开源项目 `philippe44/AirConnect`。这里提供旧版 Docker 归档打包脚本和 Compose 配置。音频桥接由上游 airupnp 实现。非官方项目。
+让局域网里的小爱音箱出现在 AirPlay 菜单里。桥接服务运行在 Linux x86-64 NAS 上。每台音箱有一个单独的播放入口，手机或电脑不需要安装配套客户端。
 
-## 环境
+[下载 2.0.0](https://github.com/hizml/xiaoai-airplay-bridge/releases/tag/v2.0.0) · [旧版 AirConnect](legacy/README.md) · [第三方组件](THIRD_PARTY.md)
 
-QNAP x86_64、Container Station 3、同一可信家庭局域网内的小爱 S12。已验证双设备广播及 macOS 系统隔空播放至 S12，尚未验证所有客户端和长时间播放。仅用于音频，不保证视频同步或多房间同步。
+## QNAP 安装
 
-## 直接安装
+1. 从同一版本下载 `xiaoai-bridge-amd64.tar`、`quickstart.yaml` 和 `SHA256SUMS`。在下载目录执行 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。
+2. 在 Container Station 的「映像」里导入 tar，保留标签 `local/xiaoai-bridge:2.0.0`。无需解压。
+3. 打开「应用程序 → 创建」，给应用取名，粘贴 `quickstart.yaml`，验证并创建。使用主机网络，不映射目录，不需要特权模式。所有运行组件均已打包，启动无需下载依赖。
+4. 等待约半分钟。在 AirPlay 菜单选带有「(AirPlay 2)」的音箱，从较低音量开始播放。切回原输出即可结束投放。停止输入后会有数秒缓冲。
 
-从 [Releases](https://github.com/hizml/xiaoai-airplay-bridge/releases/latest) 下载 `xiaoai-bridge-amd64.tar` 和 `quickstart.yaml`。Container Station → 映像 → 导入 tar。进入应用程序 → 创建，粘贴 quickstart.yaml 即可。已运行其他桥接实例时先停用旧实例，避免重名。仅适用于 Linux amd64、host 网络和 S12。多网卡时可在 command 的 "-Z" 后加入 "-b", "YOUR_NAS_LAN_IP" 并替换占位符。
+Linux Docker 用户也可以执行以下命令。
 
-镜像不含第三方 AirConnect 二进制。首次启动需联网从 GitHub 获取约 97 MB 的上游原版 ZIP，校验压缩包和可执行文件后缓存到专用 Docker 卷。后续启动复核缓存。网络受限时可以将原版 ZIP 只读挂载到容器内 `/input/AirConnect-1.12.8.zip`。请先阅读上游许可。不要把容器端口开放到公网。
+```sh
+docker load -i xiaoai-bridge-amd64.tar
+docker compose -f quickstart.yaml up -d
+docker compose -f quickstart.yaml logs --tail 20
+```
 
-Actions 在 Linux 上生成旧格式归档，断网测试本地 ZIP 初始化和缓存重启。下方手动方案曾在实际 QNAP 上验证。自动构建镜像与手动方案使用不同镜像名和配置，请勿混用。
+**从旧版升级**　先停止旧服务，保留旧容器和配置。用新的应用名称创建 2.0，避免同一台音箱出现重复入口。需要回退时停止 2.0，再启动旧服务。不要同时运行两个 AirPlay 2 桥接实例。
 
-## Mac 连接方式
+## 自动发现与兼容性
 
-1. 先停止其他直投工具，确保同一个播放器和音箱没有同时被占用。
-2. 进入 Mac「系统设置 → 声效 → 输出」，选中带 (NAS) 的音箱，再播放音频。该方式会转发系统输出，建议先调低音量。
-3. 使用完切回原扬声器。应用内的“手机投屏”可能列出设备却提示未能连接，尤其是运行在 Mac 上的移动版播放器。只看到设备或 OPTIONS 返回成功都不能证明能播放，请以实际音频和音箱进度为准。
+- 已适配通过 UPnP AVTransport 提供服务的小米 S12。服务约每 30 秒发现一次，最多管理 16 台，已实测两台分别播放和重连。未验证多房间同步或视频同步。非小米或 Apple 官方产品。
+- 在运行时读取音箱名称末尾的四位数字，否则用设备标识生成短代号。完整房间名称不会写入 AirPlay 名称。发现同名设备会附加短代号。
+- 默认自动发现。多网卡 NAS 可在 YAML 里把 `LAN_IP` 填为 NAS 在音箱所在网段的 IPv4。可用 `SPEAKER_IPS` 限定参与发现的音箱，多个 IPv4 用英文逗号隔开。只在自己的部署副本中填写。允许列表仍需要 SSDP 可达。
+- 音箱忙时跳过本次投放，不主动打断已有播放。释放音箱后重新连接。播放中改用其他音源时，桥接只会停止自己创建的流。
+- 接收端使用 Shairport Sync 与 NQPTP。每台音箱拥有独立接收进程、时钟接口和音频管道。音频在内存里转换为 192 kbps MP3，再交给音箱拉取，会产生延迟和有损转码。
 
-## 手动制作完全离线镜像
+## 排查问题
 
-1. 在 GitHub 的 `philippe44/AirConnect` Releases 下载原版 `AirConnect-1.12.8.zip`。在空工作目录运行 `python3 build.py AirConnect-1.12.8.zip`。脚本离线核验 SHA-256，生成或覆盖 `airupnp-legacy.tar`。
-2. 在 Container Station 的“映像 → 导入”中选该 tar。确认出现 local/airupnp:1.12.8。请用导入映像功能，勿选导入容器。
-3. 复制 compose.yaml 为 compose.local.yaml，把副本中 YOUR_NAS_LAN_IP 换成 NAS 局域网 IPv4，建议固定租约。在“应用程序 → 创建”填 xiaoai-airplay，粘贴修改后的 YAML，验证后创建。
-4. 等待约一分钟，打开系统音频输出或咪咕音乐投屏列表，选择带 (NAS) 的音箱。先调低音量。Mac 可运行 dns-sd -B _raop._tcp local. 检查广播，按 Ctrl+C 结束。
-5. 无设备时先核对 IP、S12 型号、同网段和组播可达性。不需要公网端口映射。要停用，在 Container Station 停止这个应用。
+| 现象 | 检查方法 |
+| --- | --- |
+| 日志显示 S12 receivers 为 0 | 确认型号、同一局域网、主机网络和组播可达。检查 Wi-Fi 客户端隔离及网卡选择。 |
+| 发现音箱但没有 AirPlay 入口 | 检查 mDNS、UDP 319/320 时钟端口以及 TCP 18000–18015 是否被占用。音频传输还需要动态端口。 |
+| 已勾选却没有声音 | 用原生 Apple 播放器交叉验证。Mac 上运行的咪咕音乐移动版曾出现路由成功但未发送音频的情况。可尝试 Mac 系统声音输出，注意系统其他声音也会一起传输。 |
+| 重启后设备不见了 | 确认 NAS 网络就绪，再等一次发现周期。检查允许列表中的地址是否已变更。 |
 
-服务使用 host 网络，局域网内其他设备可能发现和控制投放。只在可信网络使用。容器非 root、文件系统只读、无 NAS 数据挂载。
+## 隐私和部署边界
 
-## 授权说明
+仅在可信家庭局域网使用。AirPlay 广播在本地网络可见，默认不要求密码。NAS 到音箱使用明文 HTTP，限制请求方地址和单次随机路径，不提供强身份认证。不要将服务开放至公网。音频不写入文件。不要上传家庭配置、设备截图或原始日志。
 
-本仓库原创部分使用 MIT 许可证。仅包含独立构建脚本和配置。上游仓库 LICENSE 标注 MIT 并保留第三方条件，1.12.8 程序的 -t 声明 GPL v3 或更高版本。此包不分发上游程序。请勿直接发布生成的 tar，重新分发前需核实上游及依赖的许可和对应源码义务。
+## 构建与验证
+
+在 Linux amd64 上使用 Python 3.11+、curl、Docker 和 Compose v2。在仓库根目录执行以下命令。
+
+```sh
+PYTHONPATH=bridge python3 -m unittest discover -s tests
+python3 tests/privacy.py --source
+python3 build.py
+python3 tests/privacy.py
+bash tests/smoke.sh
+```
+
+构建从固定摘要的公开镜像和软件包读取组件，逐层验证并生成适配 Container Station 的单层 Docker 归档。仅打包列出的程序文件。CI 使用隔离网络模拟两台音箱，验证自动发现、两个 RTSP 入口、转码、访问限制和停止逻辑。推送与镜像版本一致的版本标签后，Actions 生成 GitHub Release。构建产物不含个人部署配置。
+
+本仓库原创部分采用 MIT 许可证。第三方组件保留各自授权。

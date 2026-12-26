@@ -1,0 +1,21 @@
+version: "3.8"
+services:
+  airupnp:
+    image: local/xiaoai-bridge:1.12.8
+    container_name: xiaoai-airupnp
+    network_mode: host
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - bridge_cache:/cache
+    command: ["-Z", "-o", "S12", "-c", "mp3:192", "-g", "-1", "-N", "%s (NAS)"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+volumes:
+  bridge_cache:
