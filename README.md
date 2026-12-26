@@ -6,7 +6,15 @@
 
 QNAP x86_64、Container Station 3、同一可信家庭局域网内的小爱 S12。已验证双设备广播和咪咕音乐设备列表，尚未验证所有客户端和长时间播放。仅用于音频，不保证视频同步或多房间同步。
 
-## 部署
+## 直接安装
+
+从 [Releases](../../releases/latest) 下载 `xiaoai-bridge-amd64.tar` 和 `quickstart.yaml`。Container Station → 映像 → 导入 tar。进入应用程序 → 创建，粘贴 quickstart.yaml 即可。已运行其他桥接实例时先停用旧实例，避免重名。仅适用于 Linux amd64、host 网络和 S12。多网卡时可在 command 的 "-Z" 后加入 "-b", "YOUR_NAS_LAN_IP" 并替换占位符。
+
+镜像不含第三方 AirConnect 二进制。首次启动需联网从 GitHub 获取约 97 MB 的上游原版 ZIP，校验压缩包和可执行文件后缓存到专用 Docker 卷。后续启动复核缓存。网络受限时可以将原版 ZIP 只读挂载到容器内 `/input/AirConnect-1.12.8.zip`。请先阅读上游许可。不要把容器端口开放到公网。
+
+Actions 在 Linux 上生成旧格式归档，断网测试本地 ZIP 初始化和缓存重启。下方手动方案曾在实际 QNAP 上验证。自动构建镜像与手动方案使用不同镜像名和配置，请勿混用。
+
+## 手动制作完全离线镜像
 
 1. 在 GitHub 的 `philippe44/AirConnect` Releases 下载原版 `AirConnect-1.12.8.zip`。在空工作目录运行 `python3 build.py AirConnect-1.12.8.zip`。脚本离线核验 SHA-256，生成或覆盖 `airupnp-legacy.tar`。
 2. 在 Container Station 的“映像 → 导入”中选该 tar。确认出现 local/airupnp:1.12.8。请用导入映像功能，勿选导入容器。

@@ -1,0 +1,55 @@
+name: Bridge image
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test QNAP archive
+        run: |
+          set -euo pipefail
+          gofmt -w launcher.go
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o launcher launcher.go
+          python3 image.py
+          docker load -i xiaoai-bridge-amd64.tar
+          docker compose -f quickstart.yaml config -q
+          curl -fsSL --retry 3 https://github.com/philippe44/AirConnect/releases/download/1.12.8/AirConnect-1.12.8.zip -o AirConnect-1.12.8.zip
+          for pass in 1 2; do
+            opts=()
+            if [ "$pass" = 1 ]; then opts=(-v "$PWD/AirConnect-1.12.8.zip:/input/AirConnect-1.12.8.zip:ro"); fi
+            docker run --network none --rm --read-only --cap-drop ALL -v testcache:/cache "${opts[@]}" local/xiaoai-bridge:1.12.8 -h >help.txt 2>&1 || cat help.txt
+            grep 'v1.12.8' help.txt
+          done
+          sha256sum xiaoai-bridge-amd64.tar quickstart.yaml > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qnap-bridge
+          path: |
+            xiaoai-bridge-amd64.tar
+            quickstart.yaml
+            SHA256SUMS
+  publish:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qnap-bridge
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "QNAP Bridge $GITHUB_REF_NAME" --notes '下载 tar 导入映像，再用 quickstart.yaml 创建应用。Linux amd64。首次启动联网获取并校验上游 AirConnect，后续复用缓存。' xiaoai-bridge-amd64.tar quickstart.yaml SHA256SUMS
